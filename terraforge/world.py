@@ -78,12 +78,13 @@ def _normalize(values):
 
 
 def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plates=14,
-                   river_cells=None, erosion_steps=0):
+                   river_cells=None, erosion_steps=0, weathering_steps=0):
     """Generate a complete world.  Deterministic for a given seed and size.
 
     ``erosion_steps`` > 0 carves river valleys into the land with stream-power
     incision (driven by the first-pass rainfall) before climate and hydrology
-    are computed on the eroded terrain.
+    are computed on the eroded terrain.  ``weathering_steps`` > 0 then lets
+    over-steep land slide downslope (thermal weathering, land mass conserved).
     """
     if height is None:
         height = max(8, width // 2)
@@ -119,6 +120,8 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
         rain0 = [0.0 if ocean[k] else 0.05 + m0[k] for k in range(n)]
         elev = erosion.stream_power_incision(elev, width, height, ocean, rain0, sea_level,
                                              steps=erosion_steps)
+    if weathering_steps:
+        elev = erosion.thermal_weathering(elev, width, height, ocean, steps=weathering_steps)
 
     # 2. climate
     temperature = climate.temperature_grid(elev, sea_level, width, height, lats)
@@ -147,4 +150,5 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
                  rain=rain, filled=hyd.filled, downstream=hyd.down,
                  accumulation=hyd.accumulation, river=hyd.river, lake=hyd.lake,
                  river_threshold=hyd.threshold, biome=biome, plates=plates,
-                 plate_id=plates.plate_id, erosion_steps=erosion_steps)
+                 plate_id=plates.plate_id, erosion_steps=erosion_steps,
+                 weathering_steps=weathering_steps)

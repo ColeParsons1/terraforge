@@ -4,7 +4,7 @@ import unittest
 
 from terraforge import generate_world
 from terraforge.cli import main
-from terraforge.erosion import stream_power_incision
+from terraforge.erosion import stream_power_incision, talus_for_width, thermal_weathering
 from terraforge.verify import check_world
 
 
@@ -56,6 +56,43 @@ class StreamPowerTests(unittest.TestCase):
             rc = main(["generate", "--size", "32", "--erosion", "-2", "--out", ""])
         self.assertEqual(rc, 2)
         self.assertIn("erosion steps", err.getvalue())
+
+
+class ThermalWeatheringTests(unittest.TestCase):
+    def test_cliff_slumps_and_land_mass_is_conserved(self):
+        w, h = 8, 4
+        elev = [0.1] * 2 + [0.3] * 3 + [0.9] * 3
+        elev = elev * h
+        ocean = [e < 0.2 for e in elev]
+        out = thermal_weathering(elev, w, h, ocean, steps=20, talus=0.05)
+        land = [k for k in range(w * h) if not ocean[k]]
+        self.assertAlmostEqual(sum(out[k] for k in land), sum(elev[k] for k in land), places=12)
+        for k in range(w * h):
+            if ocean[k]:
+                self.assertEqual(out[k], elev[k])
+        # the 0.6 step between columns 4 and 5 is worn down toward the talus slope
+        self.assertLess(out[5] - out[4], 0.3)
+        self.assertLess(max(out), 0.9)
+
+    def test_gentle_slopes_are_left_alone(self):
+        w, h = 8, 4
+        elev = [0.3 + 0.01 * (k // w) for k in range(w * h)]  # rows: no east-west wrap step
+        ocean = [False] * (w * h)
+        self.assertEqual(thermal_weathering(elev, w, h, ocean, steps=5, talus=0.05), elev)
+
+    def test_validation_and_talus_scaling(self):
+        with self.assertRaises(ValueError):
+            thermal_weathering([0.5] * 4, 2, 2, [False] * 4, steps=-1)
+        with self.assertRaises(ValueError):
+            thermal_weathering([0.5] * 4, 2, 2, [False] * 4, rate=0.0)
+        self.assertAlmostEqual(talus_for_width(128), 2 * talus_for_width(256))
+
+    def test_weathered_world_keeps_every_physical_guarantee(self):
+        plain = generate_world(seed=9, width=64)
+        w = generate_world(seed=9, width=64, erosion_steps=3, weathering_steps=4)
+        self.assertEqual(w.ocean, plain.ocean)
+        self.assertEqual(check_world(w, ocean_target=0.62), [])
+        self.assertTrue(all(0.0 <= e <= 1.0 for e in w.elevation))
 
 
 if __name__ == "__main__":

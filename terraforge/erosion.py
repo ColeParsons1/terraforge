@@ -1,4 +1,4 @@
-"""Height-field erosion: stream-power fluvial incision.
+"""Height-field erosion: stream-power fluvial incision and thermal weathering.
 
 Incision follows the stream-power law ``dh/dt = -K * A**m * S`` (A = upstream
 rainfall, S = slope to the receiver), solved implicitly cell by cell from the
@@ -10,7 +10,7 @@ ocean fraction are unchanged.
 
 from . import hydrology
 
-__all__ = ["stream_power_incision"]
+__all__ = ["stream_power_incision", "thermal_weathering", "talus_for_width"]
 
 SEA_MARGIN = 1e-6
 
@@ -52,4 +52,50 @@ def stream_power_incision(elev, width, height, ocean, rain, sea_level, steps=10,
             # depressions (filled above the ground) keep their floor
             if new[i] < h[i]:
                 h[i] = max(new[i], floor)
+    return h
+
+
+def talus_for_width(width, talus_256=0.03):
+    """Critical height step between neighbouring cells; a step on a coarse
+    map spans more ground, so the threshold grows as the map shrinks."""
+    return talus_256 * 256.0 / width
+
+
+def thermal_weathering(elev, width, height, ocean, steps=5, talus=None, rate=0.5):
+    """Return a new elevation list after ``steps`` weathering passes.
+
+    Wherever land is steeper than ``talus`` toward its steepest land
+    neighbour, ``rate`` of half the excess slides down to that neighbour.
+    Material only moves between land cells, so the total land height is
+    conserved, the sea is untouched, and a donor never ends up lower than
+    the cell it fed.  Cells are visited in a fixed order (deterministic).
+    """
+    if steps < 0:
+        raise ValueError("weathering steps must be >= 0")
+    if not 0.0 < rate <= 1.0:
+        raise ValueError("weathering rate must be in (0, 1]")
+    if talus is None:
+        talus = talus_for_width(width)
+    h = list(elev)
+    n = width * height
+    nbrs = [[(j, d) for j, d in hydrology.neighbors(i, width, height) if not ocean[j]]
+            for i in range(n)]
+    for _ in range(steps):
+        moved = 0
+        for i in range(n):
+            if ocean[i]:
+                continue
+            hi = h[i]
+            best, best_excess = -1, 0.0
+            for j, d in nbrs[i]:
+                excess = (hi - h[j]) - talus * d
+                if excess > best_excess:
+                    best, best_excess = j, excess
+            if best >= 0:
+                amt = 0.5 * rate * best_excess
+                h[i] = hi - amt
+                h[best] += amt
+                moved += 1
+        if not moved:
+            break
     return h
