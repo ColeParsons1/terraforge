@@ -51,6 +51,39 @@ def cmd_generate(args):
     return 0
 
 
+def _parse_sizes(text):
+    try:
+        sizes = [int(x) for x in text.split(",") if x.strip()]
+    except ValueError:
+        raise ValueError("--sizes must be a comma-separated list of widths, got %r" % text)
+    if not sizes:
+        raise ValueError("no sizes given")
+    return sizes
+
+
+def cmd_verify(args):
+    from .verify import CHECKS, parse_seeds, sweep
+    seeds = parse_seeds(args.seeds)
+    sizes = _parse_sizes(args.sizes)
+    print("terraforge verify: %d seeds x %d sizes, %d checks per world" % (len(seeds), len(sizes), len(CHECKS) + 1))
+    t0 = time.time()
+    bad_worlds = [0]
+
+    def report(seed, size, dt, problems):
+        status = "ok" if not problems else "%d violation(s)" % len(problems)
+        if problems:
+            bad_worlds[0] += 1
+        if problems or args.verbose:
+            print("  seed %-6d %4dx%-4d %5.2fs  %s" % (seed, size, max(8, size // 2), dt, status))
+        for p in problems:
+            print("      " + p)
+
+    failures = sweep(seeds, sizes, ocean_fraction=args.ocean, n_plates=args.plates, report=report)
+    total = len(seeds) * len(sizes)
+    print("%d/%d worlds passed every check in %.1fs" % (total - bad_worlds[0], total, time.time() - t0))
+    return 1 if failures else 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="terraforge", description="Procedural planet generator.")
     sub = p.add_subparsers(dest="command")
@@ -63,6 +96,13 @@ def build_parser():
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
     g.set_defaults(func=cmd_generate)
+    v = sub.add_parser("verify", help="generate many worlds and check every physical guarantee")
+    v.add_argument("--seeds", default="1-8", help="seed list, e.g. 1-8 or 3,7,11-14")
+    v.add_argument("--sizes", default="48,96", help="comma-separated map widths")
+    v.add_argument("--ocean", type=float, default=0.62)
+    v.add_argument("--plates", type=int, default=14)
+    v.add_argument("-v", "--verbose", action="store_true", help="print a line for every world")
+    v.set_defaults(func=cmd_verify)
     return p
 
 

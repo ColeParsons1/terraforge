@@ -78,8 +78,9 @@ generated in **5.8 s**; 384x192 = 73,728 cells in **12.9 s**; 512x256 =
 131,072 cells in **20.9 s**. The committed `world.html` regenerates
 byte-identically from `python3 -m terraforge generate --seed 42 --size
 256`. The bar is that the physical-consistency guarantees hold at every
-size; they are currently verified at the suite's test sizes and the
-sample sizes above, not under an automated multi-seed sweep (roadmap).
+size; `python3 -m terraforge verify` measures that with a multi-seed sweep
+(72 worlds — seeds 1-24 at widths 48, 96 and 128 — all passed every check in
+61 s on 2026-12-18).
 
 ## Features implemented
 
@@ -91,7 +92,8 @@ sample sizes above, not under an automated multi-seed sweep (roadmap).
 | `terraforge/climate.py` | Latitude + lapse-rate temperature, wind-band moisture sweep with orographic rain shadows, Whittaker biome table and colours |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
-| `terraforge/cli.py` | `generate` command with stats table and optional ASCII preview |
+| `terraforge/verify.py` | `check_world()` physical-consistency checks and a multi-seed `sweep()` |
+| `terraforge/cli.py` | `generate` command with stats table and optional ASCII preview; `verify` sweep |
 
 ## Requirements
 
@@ -159,6 +161,26 @@ Options:
 Generation time grows with the cell count (measured 2026-12-18): 5.8 s at 256x128,
 12.9 s at 384x192 and 20.9 s at 512x256.
 
+## Verifying the physics across many worlds
+
+`verify` generates a world for every seed and size and runs every guarantee
+from "The hard system" on it: elevation in [0, 1], strictly downhill flow
+with monotonic accumulation, every land cell reaching the sea, rainfall
+conserved at the outlets, sea temperature falling poleward, one biome per
+cell agreeing with the ocean mask, rivers only on land above the threshold,
+and the ocean fraction on target. It exits with status 1 and lists the
+violations if any world fails.
+
+```
+$ python3 -m terraforge verify --seeds 1-24 --sizes 48,96,128
+terraforge verify: 24 seeds x 3 sizes, 8 checks per world
+72/72 worlds passed every check in 61.1s
+```
+
+`--seeds` takes ranges and lists (`1-8`, `3,7,11-14`), `--sizes` a
+comma-separated list of widths, `-v` prints one line per world, and
+`--ocean`/`--plates` are passed to every world.
+
 ## Viewing in a browser
 
 ```
@@ -213,9 +235,6 @@ Most future milestones deepen the physical consistency of the coupling:
 * **Erosion**: stream-power incision and thermal weathering iterations on
   the height field, with invariants kept — rivers still flow downhill with
   monotonic accumulation, and elevation stays in bounds.
-* **Multi-seed verification sweep**: a harness generating many worlds
-  across seeds and sizes that asserts every physical guarantee, so
-  "holds at any size" is measured rather than sampled.
 * **Seasonal climate** (axial tilt) with monthly temperature/precipitation
   and Koppen classes, with the latitude/altitude monotonicity tests carried
   over to each month.
