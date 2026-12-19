@@ -51,7 +51,13 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(len(data["meta"]["koppen"]), len(KOPPEN))
         self.assertAlmostEqual(sum(c[2] for c in data["meta"]["koppen"]), 1.0, places=3)
         self.assertEqual(base64.b64decode(data["layers"]["koppen"]), bytes(self.world.koppen))
-        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "Koppen", "rivers"):
+        self.assertEqual(len(data["meta"]["towns"]), 12)
+        self.assertEqual([t[2] for t in data["meta"]["towns"]], list(range(1, 13)))
+        for x, y, _, _ in data["meta"]["towns"]:
+            self.assertFalse(self.world.ocean[y * self.world.width + x])
+        none = json.loads(re.search(r"const DATA = (\{.*?\});\n", build_html(self.world, settlements=0), re.S).group(1))
+        self.assertEqual(none["meta"]["towns"], [])
+        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "Koppen", "rivers", "settlements"):
             self.assertIn(label, html)
 
     def test_cli_generate(self):

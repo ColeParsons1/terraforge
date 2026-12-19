@@ -115,7 +115,7 @@ From the repository root:
 
 ```
 $ python3 -m terraforge generate --seed 42 --size 256 --out world.html --ascii 64
-terraforge: seed 42, 256x128 cells, generated in 4.4s
+terraforge: seed 42, 256x128 cells, generated in 4.5s
 plates: 14 (6 continental)   ocean: 62.0%   sea level: 0.372
 rivers: 687 cells   lakes: 448 cells   land temperature: -32.1 .. 29.9 C
 biomes (area-weighted share of the surface):
@@ -152,7 +152,7 @@ koppen climates (share of land, axial tilt 23.4 deg): ET 26%  BWk 18%  Af 7%  Cf
 ...-.....................^,,,,,,,~,,,,,,,,~,,,,^,,^.............
 --......................,#####################~~#~#~~##,.....---
 ##::::::::::::::::::::##########################################
-wrote world.html (313.3 KB)
+wrote world.html (314.4 KB)
 ```
 
 (`~` in the ASCII preview marks rivers and lakes.)
@@ -285,7 +285,7 @@ then open <http://localhost:8000/world.html>. The layer buttons switch between
 **Biomes**, **Elevation** (hypsometric tints plus ocean depth), **Temperature**,
 **Moisture**, **Koppen** (climate classes, legend shows each class's share of the land)
 and **Plates**; the check boxes toggle the rivers-and-lakes overlay (river
-width shading follows flow), hillshading and a 30-degree graticule. The legend updates
+width shading follows flow), hillshading, a 30-degree graticule and the 12 best settlement sites (numbered by rank). The legend updates
 with the layer (biomes show their share of the planet's surface area), and hovering the
 map shows latitude/longitude, elevation in metres, temperature, moisture, biome, Koppen
 class, water and plate for that cell. The file is self-contained and also opens directly from disk.

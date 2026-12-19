@@ -11,6 +11,7 @@ import math
 
 from .climate import BIOMES
 from .koppen import KOPPEN
+from .settlements import place_settlements
 
 __all__ = ["encode_layers", "build_html", "write_html", "T_MIN", "T_MAX"]
 
@@ -48,7 +49,7 @@ def encode_layers(world):
     }
 
 
-def build_html(world, title=None):
+def build_html(world, title=None, settlements=12):
     counts = world.biome_counts()
     areas = world.biome_areas()
     summary = world.summary()
@@ -60,6 +61,7 @@ def build_html(world, title=None):
         "plates": [{"continental": p.continental} for p in world.plates.plates],
         "koppen": [[code, colour, round(a, 5)] for (code, colour), a in zip(KOPPEN, world.koppen_areas())],
         "tilt": world.tilt,
+        "towns": [[t.x, t.y, t.rank, round(t.score, 3)] for t in place_settlements(world, settlements)],
         "summary": summary,
     }
     payload = {"meta": meta, "layers": encode_layers(world)}
@@ -68,8 +70,8 @@ def build_html(world, title=None):
             .replace("__DATA__", json.dumps(payload, separators=(",", ":"))))
 
 
-def write_html(path, world, title=None):
-    html = build_html(world, title)
+def write_html(path, world, title=None, settlements=12):
+    html = build_html(world, title, settlements)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(html)
     return len(html.encode("utf-8"))
@@ -124,6 +126,7 @@ h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(-
       <label><input type="checkbox" id="rivers" checked> rivers &amp; lakes</label>
       <label><input type="checkbox" id="shade" checked> hillshade</label>
       <label><input type="checkbox" id="grid"> graticule</label>
+      <label><input type="checkbox" id="towns" checked> settlements</label>
     </div>
     <div class="mapbox"><canvas id="map"></canvas></div>
   </div>
@@ -207,6 +210,17 @@ const DATA = __DATA__;
       ctx.stroke();
       ctx.strokeStyle = "rgba(255,210,120,.45)"; ctx.beginPath(); ctx.moveTo(0, cv.height / 2); ctx.lineTo(cv.width, cv.height / 2); ctx.stroke();
     }
+    if ($("towns").checked && M.towns.length) {
+      const r = Math.max(3, SCALE * 1.6);
+      ctx.font = "bold " + Math.max(9, SCALE * 3) + "px sans-serif"; ctx.textBaseline = "middle";
+      for (const t of M.towns) {
+        const x = (t[0] + 0.5) * SCALE, y = (t[1] + 0.5) * SCALE;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#111"; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3;
+        ctx.strokeText(String(t[2]), x + r + 2, y); ctx.fillText(String(t[2]), x + r + 2, y);
+      }
+    }
     legend();
   }
   function rampCss(stops) { return "linear-gradient(90deg," + stops.map(s => "rgb(" + s.map(Math.round).join(",") + ")").join(",") + ")"; }
@@ -238,6 +252,7 @@ const DATA = __DATA__;
       html = M.plates.map((p, i) => '<div class="row"><span class="sw" style="background:rgb(' + PLATE[i].map(Math.round).join(",") + ')"></span>plate ' + i +
         '<span class="pct">' + (p.continental ? "continental" : "oceanic") + '</span></div>').join("");
     }
+    if ($("towns").checked && M.towns.length) html += '<div class="row" style="margin-top:8px"><span class="sw" style="background:#fff;border-radius:50%"></span>settlements, ranked by habitability</div>';
     if ($("rivers").checked) html += '<div class="row" style="margin-top:8px"><span class="sw" style="background:#2870d2"></span>rivers (width ~ flow) &amp; lakes</div>';
     el.innerHTML = html;
   }
@@ -259,7 +274,7 @@ const DATA = __DATA__;
     document.querySelectorAll("#layers button").forEach(o => o.classList.toggle("on", o === b));
     layer = b.dataset.layer; render();
   }));
-  ["rivers", "shade", "grid"].forEach(id => $(id).addEventListener("change", render));
+  ["rivers", "shade", "grid", "towns"].forEach(id => $(id).addEventListener("change", render));
   const S = M.summary;
   $("sub").textContent = "seed " + M.seed + " \u00b7 " + W + "\u00d7" + H + " equirectangular \u00b7 " + (100 * S.ocean_fraction).toFixed(0) + "% ocean";
   $("stats").innerHTML = [["Grid", W + " x " + H], ["Ocean", (100 * S.ocean_fraction).toFixed(1) + "%"], ["Sea level (0-1)", S.sea_level.toFixed(3)],
