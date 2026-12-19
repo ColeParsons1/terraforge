@@ -90,6 +90,7 @@ size; `python3 -m terraforge verify` measures that with a multi-seed sweep
 | `terraforge/tectonics.py` | Plates (continental/oceanic, Euler-pole rotation), warped spherical Voronoi, convergence-driven boundary uplift, softened crust steps |
 | `terraforge/hydrology.py` | Priority-flood depression filling, D8 flow directions, flow accumulation, river and lake masks (east-west wrap, closed poles) |
 | `terraforge/climate.py` | Latitude + lapse-rate temperature, wind-band moisture sweep with orographic rain shadows, Whittaker biome table and colours |
+| `terraforge/erosion.py` | Implicit stream-power fluvial incision on the land (ocean and sea level untouched) |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
 | `terraforge/verify.py` | `check_world()` physical-consistency checks and a multi-seed `sweep()` |
@@ -155,8 +156,22 @@ Options:
 | `--size N` | 256 | map width in cells; height is half of it |
 | `--ocean F` | 0.62 | fraction of the surface area under water |
 | `--plates N` | 14 | number of tectonic plates |
+| `--erosion STEPS` | 0 | stream-power erosion iterations that carve river valleys |
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
 | `--out FILE` | `world.html` | output map |
+
+`--erosion` runs implicit stream-power incision (`dh = -K A^0.5 S`, solved from the
+outlets upward so a cell never drops below its receiver) on the land before climate and
+hydrology are computed. Big rivers cut the deepest valleys; many filled pits are drained,
+so lakes shrink:
+
+```
+$ python3 -m terraforge generate --seed 42 --size 256 --erosion 10 --out eroded.html
+terraforge: seed 42, 256x128 cells, generated in 11.1s
+plates: 14 (6 continental)   ocean: 62.0%   sea level: 0.372
+rivers: 684 cells   lakes: 275 cells   land temperature: -32.1 .. 30.0 C
+...
+```
 
 Generation time grows with the cell count (measured 2026-12-18): 5.8 s at 256x128,
 12.9 s at 384x192 and 20.9 s at 512x256.
@@ -232,8 +247,8 @@ Whittaker table; pit filling on a hand-built grid; viewer encoding and the CLI.
 
 Most future milestones deepen the physical consistency of the coupling:
 
-* **Erosion**: stream-power incision and thermal weathering iterations on
-  the height field, with invariants kept — rivers still flow downhill with
+* **Erosion**: thermal weathering iterations to go with the stream-power
+  incision, with invariants kept — rivers still flow downhill with
   monotonic accumulation, and elevation stays in bounds.
 * **Seasonal climate** (axial tilt) with monthly temperature/precipitation
   and Koppen classes, with the latitude/altitude monotonicity tests carried

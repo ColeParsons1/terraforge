@@ -3,7 +3,7 @@ hydrology -> biomes."""
 
 import math
 
-from . import climate, hydrology
+from . import climate, erosion, hydrology
 from .noise import Perlin3, fbm_sphere_grid
 from .tectonics import generate_plates
 
@@ -78,8 +78,13 @@ def _normalize(values):
 
 
 def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plates=14,
-                   river_cells=None):
-    """Generate a complete world.  Deterministic for a given seed and size."""
+                   river_cells=None, erosion_steps=0):
+    """Generate a complete world.  Deterministic for a given seed and size.
+
+    ``erosion_steps`` > 0 carves river valleys into the land with stream-power
+    incision (driven by the first-pass rainfall) before climate and hydrology
+    are computed on the eroded terrain.
+    """
     if height is None:
         height = max(8, width // 2)
     if width < 16 or height < 8:
@@ -108,6 +113,13 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
             break
     ocean = [e <= sea_level for e in elev]
 
+    if erosion_steps:
+        t0 = climate.temperature_grid(elev, sea_level, width, height, lats)
+        m0 = climate.moisture_grid(elev, ocean, sea_level, width, height, lats, t0)
+        rain0 = [0.0 if ocean[k] else 0.05 + m0[k] for k in range(n)]
+        elev = erosion.stream_power_incision(elev, width, height, ocean, rain0, sea_level,
+                                             steps=erosion_steps)
+
     # 2. climate
     temperature = climate.temperature_grid(elev, sea_level, width, height, lats)
     moisture = climate.moisture_grid(elev, ocean, sea_level, width, height, lats, temperature)
@@ -135,4 +147,4 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
                  rain=rain, filled=hyd.filled, downstream=hyd.down,
                  accumulation=hyd.accumulation, river=hyd.river, lake=hyd.lake,
                  river_threshold=hyd.threshold, biome=biome, plates=plates,
-                 plate_id=plates.plate_id)
+                 plate_id=plates.plate_id, erosion_steps=erosion_steps)

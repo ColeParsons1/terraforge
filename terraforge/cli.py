@@ -28,7 +28,7 @@ def ascii_map(world, cols=96):
 def cmd_generate(args):
     t0 = time.time()
     world = generate_world(seed=args.seed, width=args.size, ocean_fraction=args.ocean,
-                           n_plates=args.plates)
+                           n_plates=args.plates, erosion_steps=args.erosion)
     dt = time.time() - t0
     s = world.summary()
     print("terraforge: seed %d, %dx%d cells, generated in %.1fs" % (args.seed, world.width, world.height, dt))
@@ -92,6 +92,8 @@ def build_parser():
     g.add_argument("--size", type=int, default=256, help="map width in cells (height = width / 2)")
     g.add_argument("--ocean", type=float, default=0.62, help="fraction of the surface under water")
     g.add_argument("--plates", type=int, default=14)
+    g.add_argument("--erosion", type=int, default=0, metavar="STEPS",
+                   help="stream-power erosion iterations to carve river valleys (default 0)")
     g.add_argument("--ascii", type=int, nargs="?", const=96, default=0,
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
