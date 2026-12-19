@@ -6,6 +6,7 @@ import time
 
 from .climate import BIOMES
 from .koppen import KOPPEN
+from .export import LAYERS, write_png
 from .viewer import write_html
 from .world import generate_world
 
@@ -52,6 +53,10 @@ def cmd_generate(args):
         "%s %.0f%%" % (KOPPEN[k][0], 100.0 * kareas[k] / land) for k in top if kareas[k] > 0)))
     if args.ascii:
         print(ascii_map(world, args.ascii))
+    if args.png:
+        size = write_png(args.png, world, args.layer, args.scale)
+        print("wrote %s (%s layer, %dx%d px, %.1f KB)" % (args.png, args.layer, world.width * args.scale,
+                                                           world.height * args.scale, size / 1024.0))
     if args.out:
         size = write_html(args.out, world)
         print("wrote %s (%.1f KB)" % (args.out, size / 1024.0))
@@ -108,6 +113,9 @@ def build_parser():
     g.add_argument("--ascii", type=int, nargs="?", const=96, default=0,
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
+    g.add_argument("--png", metavar="FILE", help="also write a PNG image of one layer")
+    g.add_argument("--layer", default="biome", choices=LAYERS, help="layer for --png (default biome)")
+    g.add_argument("--scale", type=int, default=2, help="pixels per cell in the PNG (default 2)")
     g.set_defaults(func=cmd_generate)
     v = sub.add_parser("verify", help="generate many worlds and check every physical guarantee")
     v.add_argument("--seeds", default="1-8", help="seed list, e.g. 1-8 or 3,7,11-14")
@@ -131,4 +139,7 @@ def main(argv=None):
         return args.func(args)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print("error: cannot write %s: %s" % (exc.filename, exc.strerror), file=sys.stderr)
         return 2
