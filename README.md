@@ -91,6 +91,7 @@ size; `python3 -m terraforge verify` measures that with a multi-seed sweep
 | `terraforge/hydrology.py` | Priority-flood depression filling, D8 flow directions, flow accumulation, river and lake masks (east-west wrap, closed poles) |
 | `terraforge/climate.py` | Latitude + lapse-rate temperature, wind-band moisture sweep with orographic rain shadows, Whittaker biome table and colours |
 | `terraforge/erosion.py` | Implicit stream-power fluvial incision and mass-conserving thermal weathering on the land (ocean and sea level untouched) |
+| `terraforge/seasons.py` | Monthly temperatures from axial tilt: hemispheric, continental, still monotonic in latitude and altitude every month |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
 | `terraforge/verify.py` | `check_world()` physical-consistency checks and a multi-seed `sweep()` |
