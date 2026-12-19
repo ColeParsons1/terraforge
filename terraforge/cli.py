@@ -29,6 +29,10 @@ def ascii_map(world, cols=96):
 
 
 def cmd_generate(args):
+    if args.ascii < 0:
+        raise ValueError("--ascii needs a positive column count")
+    if not 1 <= args.scale <= 16:
+        raise ValueError("--scale must be between 1 and 16")
     t0 = time.time()
     world = generate_world(seed=args.seed, width=args.size, ocean_fraction=args.ocean,
                            n_plates=args.plates, erosion_steps=args.erosion,
