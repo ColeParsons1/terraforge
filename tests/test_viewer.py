@@ -57,7 +57,8 @@ class ViewerTests(unittest.TestCase):
             self.assertFalse(self.world.ocean[y * self.world.width + x])
         none = json.loads(re.search(r"const DATA = (\{.*?\});\n", build_html(self.world, settlements=0), re.S).group(1))
         self.assertEqual(none["meta"]["towns"], [])
-        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "Koppen", "rivers", "settlements"):
+        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "Koppen", "rivers", "settlements",
+                      'id="globe"', "drag to rotate"):
             self.assertIn(label, html)
 
     def test_cli_generate(self):
