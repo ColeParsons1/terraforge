@@ -64,22 +64,23 @@ the layers must obey their physics *after* being composed:
 ```
 $ python3 -m unittest discover -s tests
 ...
-Ran 26 tests in 3.376s
+Ran 80 tests in 8.863s
 
 OK
 ```
 
-26 tests, all passing (measured 2026-12-18, Python 3.9). Each guarantee
+80 tests, all passing (measured 2026-12-18, Python 3.9). Each guarantee
 above maps to named tests: `test_downstream_accumulation_monotonic`,
 `test_every_land_cell_drains_to_the_sea`, `test_rainfall_is_conserved_at_outlets`,
 `test_temperature_decreases_with_latitude` (both the formula and a full
 generated world), `test_altitude_cools`, `test_rain_shadow`,
 `test_biome_totals`, `test_elevation_in_unit_interval`,
-`test_ocean_fraction_close_to_target`, `test_seeded_determinism`.
+`test_ocean_fraction_close_to_target`, `test_seeded_determinism`, and the
+`check_world` sweep tests in `tests/test_verify.py` (also run on eroded worlds).
 
 **Scale (measured, 2026-12-18, this machine):** 256x128 = 32,768 cells
-generated in **5.8 s**; 384x192 = 73,728 cells in **12.9 s**; 512x256 =
-131,072 cells in **20.9 s**. The committed `world.html` regenerates
+generated in **4.6 s**; 384x192 = 73,728 cells in **9.6 s**; 512x256 =
+131,072 cells in **19.4 s**. The committed `world.html` regenerates
 byte-identically from `python3 -m terraforge generate --seed 42 --size
 256`. The bar is that the physical-consistency guarantees hold at every
 size; `python3 -m terraforge verify` measures that with a multi-seed sweep
@@ -245,8 +246,8 @@ rivers: 638 cells   lakes: 299 cells   land temperature: -32.1 .. 30.0 C
 ...
 ```
 
-Generation time grows with the cell count (measured 2026-12-18): 5.8 s at 256x128,
-12.9 s at 384x192 and 20.9 s at 512x256.
+Generation time grows with the cell count (measured 2026-12-18): 4.6 s at 256x128,
+9.6 s at 384x192 and 19.4 s at 512x256.
 
 ## Verifying the physics across many worlds
 
@@ -312,7 +313,7 @@ print(world.temperature[k], world.moisture[k], world.downstream[k])
 ```
 $ python3 -m unittest discover -s tests -v
 ...
-Ran 26 tests in 3.376s
+Ran 80 tests in 8.863s
 
 OK
 ```
@@ -323,7 +324,12 @@ target; biome totals equal the cell count and areas sum to 1; downstream accumul
 monotonic, every land cell drains to the sea, and rainfall is conserved at the outlets;
 rivers only on land above threshold; temperature decreases with latitude (formula and
 generated world) and with altitude; wind bands, a windward/lee rain-shadow check and the
-Whittaker table; pit filling on a hand-built grid; viewer encoding and the CLI.
+Whittaker table; pit filling on a hand-built grid; viewer encoding and the CLI. Also:
+per-cell sea recharge in the moisture sweep; the `verify` checks catching tampered worlds;
+stream-power incision and thermal weathering invariants (sea untouched, land only lowered
+or mass-conserving, guarantees kept); monthly temperatures averaging to the annual model
+and staying monotonic each month; Koppen rules on hand-made climates; PNG, PGM and JSON
+exports; settlement scoring and spacing; input validation for every CLI option.
 
 ## Roadmap
 
