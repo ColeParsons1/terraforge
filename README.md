@@ -28,6 +28,59 @@ seconds:
 
 The committed [`world.html`](world.html) is seed 42 at 256x128.
 
+## The hard system
+
+The core engine is the **coupled terrain simulation** — the pipeline in
+`terraforge/world.py` where elevation (fractal Perlin noise + tectonic
+plate uplift) drives hydrology (depression filling, D8 flow directions,
+flow accumulation, rivers and lakes) which drives climate (latitude +
+lapse-rate temperature, wind-band moisture) which drives biome
+classification.
+
+The hard problem it must get right: **physical consistency of the
+coupling.** A procedurally coloured grid is easy; what is hard is that
+the layers must obey their physics *after* being composed:
+
+- **Rivers only flow downhill** — after priority-flood depression
+  filling, every land cell has a strictly-downstream path, flow
+  accumulation is monotonically non-decreasing downstream, and every land
+  cell drains to the sea (test-verified, including a hand-built pit).
+- **Climate responds to latitude and elevation** — temperature strictly
+  decreases with latitude and with altitude (lapse rate), and the
+  wind-band moisture sweep produces orographic rain shadows (a windward/lee
+  check is in the suite).
+- **Every cell classified exactly once** — biome totals equal the cell
+  count and biome areas sum to 1, so nothing is dropped or double-counted
+  by the Whittaker lookup.
+- **Determinism** — the same seed regenerates the same world (and the
+  committed `world.html` byte-identically; verified 2026-12-18).
+
+**How it is scored** — the test suite:
+
+```
+$ python3 -m unittest discover -s tests
+...
+Ran 26 tests in 3.376s
+
+OK
+```
+
+26 tests, all passing (measured 2026-12-18, Python 3.9). Each guarantee
+above maps to named tests: `test_downstream_accumulation_monotonic`,
+`test_every_land_cell_drains_to_the_sea`, `test_rainfall_is_conserved_at_outlets`,
+`test_temperature_decreases_with_latitude` (both the formula and a full
+generated world), `test_altitude_cools`, `test_rain_shadow`,
+`test_biome_totals`, `test_elevation_in_unit_interval`,
+`test_ocean_fraction_close_to_target`, `test_seeded_determinism`.
+
+**Scale (measured, 2026-12-18, this machine):** 256x128 = 32,768 cells
+generated in **5.8 s**; 384x192 = 73,728 cells in **12.9 s**; 512x256 =
+131,072 cells in **20.9 s**. The committed `world.html` regenerates
+byte-identically from `python3 -m terraforge generate --seed 42 --size
+256`. The bar is that the physical-consistency guarantees hold at every
+size; they are currently verified at the suite's test sizes and the
+sample sizes above, not under an automated multi-seed sweep (roadmap).
+
 ## Features implemented
 
 | Module | Contents |
@@ -103,8 +156,8 @@ Options:
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
 | `--out FILE` | `world.html` | output map |
 
-Generation time grows with the cell count: about 6 s at 256x128 and about 25 s at
-512x256 on a laptop.
+Generation time grows with the cell count (measured 2026-12-18): 5.8 s at 256x128,
+12.9 s at 384x192 and 20.9 s at 512x256.
 
 ## Viewing in a browser
 
@@ -140,7 +193,7 @@ print(world.temperature[k], world.moisture[k], world.downstream[k])
 ```
 $ python3 -m unittest discover -s tests -v
 ...
-Ran 26 tests in 3.590s
+Ran 26 tests in 3.376s
 
 OK
 ```
@@ -155,9 +208,19 @@ Whittaker table; pit filling on a hand-built grid; viewer encoding and the CLI.
 
 ## Roadmap
 
-* Erosion: stream-power incision and thermal weathering iterations on the height field.
-* Seasonal climate (axial tilt) with monthly temperature/precipitation and Koppen classes.
-* Ocean currents influencing coastal temperature.
+Most future milestones deepen the physical consistency of the coupling:
+
+* **Erosion**: stream-power incision and thermal weathering iterations on
+  the height field, with invariants kept — rivers still flow downhill with
+  monotonic accumulation, and elevation stays in bounds.
+* **Multi-seed verification sweep**: a harness generating many worlds
+  across seeds and sizes that asserts every physical guarantee, so
+  "holds at any size" is measured rather than sampled.
+* **Seasonal climate** (axial tilt) with monthly temperature/precipitation
+  and Koppen classes, with the latitude/altitude monotonicity tests carried
+  over to each month.
+* Ocean currents influencing coastal temperature, with a
+  coastal-temperature gradient check.
 * Orthographic globe view with drag-to-rotate in the viewer.
 * Region naming and settlement placement for a fantasy-map mode.
 
