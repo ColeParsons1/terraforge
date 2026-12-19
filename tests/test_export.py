@@ -89,6 +89,24 @@ class ExportTests(unittest.TestCase):
                                    os.path.join(d, "h.pgm")]), 0)
         self.assertIn("16-bit heightmap", buf.getvalue())
 
+    def test_json_report(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "w.json")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = main(["generate", "--seed", "3", "--size", "32", "--ocean", "0.5", "--tilt", "12",
+                           "--out", "", "--json", path])
+            self.assertEqual(rc, 0)
+            with open(path) as fh:
+                rep = json.load(fh)
+        self.assertEqual(rep["params"]["seed"], 3)
+        self.assertEqual(rep["params"]["ocean_fraction"], 0.5)
+        self.assertEqual(rep["params"]["tilt"], 12.0)
+        self.assertEqual(sum(b["cells"] for b in rep["biomes"]), 32 * 16)
+        self.assertAlmostEqual(sum(b["area"] for b in rep["biomes"]), 1.0, places=9)
+        self.assertAlmostEqual(sum(c["area"] for c in rep["koppen"]), 1.0, places=9)
+        self.assertAlmostEqual(rep["summary"]["ocean_fraction"], 0.5, delta=0.05)
+
     def test_cli_png_and_unwritable_path(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "b.png")

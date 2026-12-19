@@ -79,6 +79,24 @@ class World(object):
             "max_accumulation": max(self.accumulation),
         }
 
+    def report(self):
+        """JSON-ready description: generation parameters, the summary and the
+        area share of every biome and Koppen class."""
+        counts = self.biome_counts()
+        areas = self.biome_areas()
+        kareas = self.koppen_areas()
+        return {
+            "params": {"seed": self.seed, "width": self.width, "height": self.height,
+                       "ocean_fraction": self.ocean_target, "plates": len(self.plates.plates),
+                       "tilt": self.tilt, "erosion_steps": self.erosion_steps,
+                       "weathering_steps": self.weathering_steps},
+            "summary": self.summary(),
+            "biomes": [{"name": name, "cells": counts[k], "area": areas[k]}
+                       for k, (name, _) in enumerate(climate.BIOMES)],
+            "koppen": [{"code": code, "area": kareas[k]}
+                       for k, (code, _) in enumerate(koppen.KOPPEN) if kareas[k] > 0],
+        }
+
 
 def _normalize(values):
     lo, hi = min(values), max(values)
@@ -164,4 +182,5 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
                  accumulation=hyd.accumulation, river=hyd.river, lake=hyd.lake,
                  river_threshold=hyd.threshold, biome=biome, plates=plates,
                  plate_id=plates.plate_id, erosion_steps=erosion_steps,
-                 weathering_steps=weathering_steps, tilt=tilt, koppen=kop)
+                 weathering_steps=weathering_steps, tilt=tilt, koppen=kop,
+                 ocean_target=ocean_fraction)

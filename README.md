@@ -170,6 +170,7 @@ Options:
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
 | `--out FILE` | `world.html` | output map (`--out ""` skips it) |
 | `--png FILE` | off | also write a PNG image of one layer |
+| `--json FILE` | off | also write a JSON report: parameters, summary, biome and Koppen area shares |
 | `--heightmap FILE` | off | also write a 16-bit binary PGM of the elevation |
 | `--layer NAME` | `biome` | PNG layer: biome, koppen, elevation, temperature, moisture or plate |
 | `--scale N` | 2 | PNG pixels per cell (1-16) |
@@ -182,6 +183,10 @@ $ python3 -m terraforge generate --seed 42 --size 256 --out "" --png koppen.png 
 ...
 wrote koppen.png (koppen layer, 512x256 px, 33.5 KB)
 ```
+
+`--json` saves a machine-readable report of the world: the generation parameters
+(seed, size, target ocean fraction, plates, tilt, erosion and weathering steps), the
+summary shown above, and the cells and area share of every biome and Koppen class.
 
 `--heightmap` writes the elevation as a 16-bit binary PGM (P5, maxval 65535, one pixel
 per cell), which GIMP, Blender and most terrain tools open directly; the header comment

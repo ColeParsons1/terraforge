@@ -1,6 +1,7 @@
 """Command-line interface: ``python3 -m terraforge generate --seed 42 ...``."""
 
 import argparse
+import json
 import sys
 import time
 
@@ -57,6 +58,11 @@ def cmd_generate(args):
         size = write_png(args.png, world, args.layer, args.scale)
         print("wrote %s (%s layer, %dx%d px, %.1f KB)" % (args.png, args.layer, world.width * args.scale,
                                                            world.height * args.scale, size / 1024.0))
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(world.report(), fh, indent=1, sort_keys=True)
+            fh.write("\n")
+        print("wrote %s (world report)" % args.json)
     if args.heightmap:
         size = write_heightmap(args.heightmap, world)
         print("wrote %s (16-bit heightmap, %.1f KB)" % (args.heightmap, size / 1024.0))
@@ -117,6 +123,7 @@ def build_parser():
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
     g.add_argument("--png", metavar="FILE", help="also write a PNG image of one layer")
+    g.add_argument("--json", metavar="FILE", help="also write a JSON report (parameters, summary, areas)")
     g.add_argument("--heightmap", metavar="FILE", help="also write a 16-bit PGM elevation heightmap")
     g.add_argument("--layer", default="biome", choices=LAYERS, help="layer for --png (default biome)")
     g.add_argument("--scale", type=int, default=2, help="pixels per cell in the PNG (default 2)")
