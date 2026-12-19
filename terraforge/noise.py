@@ -28,10 +28,15 @@ class Perlin3(object):
         p = list(range(256))
         rng.shuffle(p)
         self.perm = p + p
+        # gradient components per permutation slot, so noise() needs no
+        # helper calls: (perm[i] & 15) -> _GRAD row
+        self._gx = [_GRAD[h & 15][0] for h in self.perm]
+        self._gy = [_GRAD[h & 15][1] for h in self.perm]
+        self._gz = [_GRAD[h & 15][2] for h in self.perm]
         self.seed = seed
 
     def noise(self, x, y, z):
-        perm = self.perm
+        perm, GX, GY, GZ = self.perm, self._gx, self._gy, self._gz
         fx, fy, fz = math.floor(x), math.floor(y), math.floor(z)
         X, Y, Z = int(fx) & 255, int(fy) & 255, int(fz) & 255
         x -= fx
@@ -46,21 +51,19 @@ class Perlin3(object):
         B = perm[X + 1] + Y
         BA = perm[B] + Z
         BB = perm[B + 1] + Z
-        g = _GRAD
-
-        def grad(h, x, y, z):
-            gx, gy, gz = g[h & 15]
-            return gx * x + gy * y + gz * z
-
         x1, y1, z1 = x - 1, y - 1, z - 1
-        n000 = grad(perm[AA], x, y, z)
-        n100 = grad(perm[BA], x1, y, z)
-        n010 = grad(perm[AB], x, y1, z)
-        n110 = grad(perm[BB], x1, y1, z)
-        n001 = grad(perm[AA + 1], x, y, z1)
-        n101 = grad(perm[BA + 1], x1, y, z1)
-        n011 = grad(perm[AB + 1], x, y1, z1)
-        n111 = grad(perm[BB + 1], x1, y1, z1)
+        n000 = GX[AA] * x + GY[AA] * y + GZ[AA] * z
+        n100 = GX[BA] * x1 + GY[BA] * y + GZ[BA] * z
+        n010 = GX[AB] * x + GY[AB] * y1 + GZ[AB] * z
+        n110 = GX[BB] * x1 + GY[BB] * y1 + GZ[BB] * z
+        AA += 1
+        BA += 1
+        AB += 1
+        BB += 1
+        n001 = GX[AA] * x + GY[AA] * y + GZ[AA] * z1
+        n101 = GX[BA] * x1 + GY[BA] * y + GZ[BA] * z1
+        n011 = GX[AB] * x + GY[AB] * y1 + GZ[AB] * z1
+        n111 = GX[BB] * x1 + GY[BB] * y1 + GZ[BB] * z1
         a = n000 + u * (n100 - n000)
         b = n010 + u * (n110 - n010)
         c = n001 + u * (n101 - n001)

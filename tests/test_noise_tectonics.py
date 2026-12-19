@@ -11,6 +11,31 @@ class NoiseTests(unittest.TestCase):
         self.assertEqual([a.noise(*p) for p in pts], [b.noise(*p) for p in pts])
         self.assertNotEqual([a.noise(*p) for p in pts], [c.noise(*p) for p in pts])
 
+    def test_matches_reference_perlin_formula(self):
+        # straightforward textbook evaluation, to pin the table-driven fast path
+        import math
+        from terraforge.noise import _GRAD
+        p = Perlin3(11)
+        perm = p.perm
+
+        def ref(x, y, z):
+            X, Y, Z = int(math.floor(x)) & 255, int(math.floor(y)) & 255, int(math.floor(z)) & 255
+            x, y, z = x - math.floor(x), y - math.floor(y), z - math.floor(z)
+            fade = lambda t: t * t * t * (t * (t * 6 - 15) + 10)
+            u, v, w = fade(x), fade(y), fade(z)
+            g = lambda h, a, b, c: _GRAD[h & 15][0] * a + _GRAD[h & 15][1] * b + _GRAD[h & 15][2] * c
+            lerp = lambda t, a, b: a + t * (b - a)
+            A, B = perm[X] + Y, perm[X + 1] + Y
+            AA, AB, BA, BB = perm[A] + Z, perm[A + 1] + Z, perm[B] + Z, perm[B + 1] + Z
+            return lerp(w, lerp(v, lerp(u, g(perm[AA], x, y, z), g(perm[BA], x - 1, y, z)),
+                                lerp(u, g(perm[AB], x, y - 1, z), g(perm[BB], x - 1, y - 1, z))),
+                        lerp(v, lerp(u, g(perm[AA + 1], x, y, z - 1), g(perm[BA + 1], x - 1, y, z - 1)),
+                             lerp(u, g(perm[AB + 1], x, y - 1, z - 1), g(perm[BB + 1], x - 1, y - 1, z - 1))))
+
+        for i in range(300):
+            pt = (i * 0.731 - 90.0, i * -0.377 + 13.0, (i * 1.913) % 50.0 - 25.0)
+            self.assertEqual(p.noise(*pt), ref(*pt))
+
     def test_zero_at_lattice_points_and_bounded(self):
         p = Perlin3(1)
         self.assertEqual(p.noise(3.0, -2.0, 7.0), 0.0)
