@@ -97,6 +97,7 @@ size; `python3 -m terraforge verify` measures that with a multi-seed sweep
 | `terraforge/erosion.py` | Implicit stream-power fluvial incision and mass-conserving thermal weathering on the land (ocean and sea level untouched) |
 | `terraforge/seasons.py` | Monthly temperatures from axial tilt: hemispheric, continental, still monotonic in latitude and altitude every month |
 | `terraforge/koppen.py` | Monthly precipitation following the sun-shifted circulation belts, Koppen-Geiger classification (Kottek et al.) |
+| `terraforge/settlements.py` | Habitability score (biome, fresh water, coast, flatness) and greedy, great-circle-spaced settlement placement |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
 | `terraforge/export.py` | Dependency-free PNG writer (zlib), per-layer colouring matching the viewer, 16-bit PGM heightmap |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
@@ -167,6 +168,7 @@ Options:
 | `--tilt DEG` | 23.44 | axial tilt driving the seasons behind the Koppen classes (0-60) |
 | `--erosion STEPS` | 0 | stream-power erosion iterations that carve river valleys |
 | `--weathering STEPS` | 0 | thermal weathering passes that slump over-steep slopes |
+| `--settlements N` | 0 | place and list the N best settlement sites |
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
 | `--out FILE` | `world.html` | output map (`--out ""` skips it) |
 | `--png FILE` | off | also write a PNG image of one layer |
@@ -182,6 +184,25 @@ third-party imaging library:
 $ python3 -m terraforge generate --seed 42 --size 256 --out "" --png koppen.png --layer koppen
 ...
 wrote koppen.png (koppen layer, 512x256 px, 33.5 KB)
+```
+
+`--settlements N` scores every land cell for habitability (biome, fresh water from a
+river or lake, coast access, flat ground) and picks the best sites greedily with a
+minimum great-circle spacing, so they spread over the continents:
+
+```
+$ python3 -m terraforge generate --seed 42 --size 256 --out "" --settlements 8
+...
+settlements (best sites, spread over the land):
+    #   lat     lon    score  water        biome
+    1   27.4S   64.0E   1.28  river        temperate grassland
+    2   34.5N  147.0W   1.26  river        temperate grassland
+    3   10.5S   31.6E   1.25  river        temperate grassland
+    4   41.5S    4.9E   1.25  river        temperate grassland
+    5    9.1N  142.7W   1.23  river        temperate grassland
+    6   13.4S   55.5W   1.23  river        temperate grassland
+    7   17.6S   23.2W   1.22  river        temperate grassland
+    8    3.5N  111.8W   1.21  river        temperate forest
 ```
 
 `--json` saves a machine-readable report of the world: the generation parameters
@@ -313,7 +334,7 @@ Most future milestones deepen the physical consistency of the coupling:
 * Ocean currents influencing coastal temperature, with a
   coastal-temperature gradient check.
 * Orthographic globe view with drag-to-rotate in the viewer.
-* Region naming and settlement placement for a fantasy-map mode.
+* Region naming and roads between settlements for a fantasy-map mode.
 
 ## License
 

@@ -52,6 +52,16 @@ def cmd_generate(args):
     top = sorted(range(1, len(KOPPEN)), key=lambda k: -kareas[k])[:8]
     print("koppen climates (share of land, axial tilt %.1f deg): %s" % (world.tilt, "  ".join(
         "%s %.0f%%" % (KOPPEN[k][0], 100.0 * kareas[k] / land) for k in top if kareas[k] > 0)))
+    if args.settlements:
+        from .settlements import place_settlements
+        towns = place_settlements(world, args.settlements)
+        print("settlements (best sites, spread over the land):")
+        print("    #   lat     lon    score  water        biome")
+        for t in towns:
+            water = "+".join(n for n, f in (("river", t.fresh_water), ("coast", t.coastal)) if f) or "-"
+            print("  %3d  %5.1f%s %6.1f%s  %5.2f  %-11s  %s" % (
+                t.rank, abs(t.lat), "N" if t.lat >= 0 else "S", abs(t.lon), "E" if t.lon >= 0 else "W",
+                t.score, water, BIOMES[world.biome[t.cell]][0]))
     if args.ascii:
         print(ascii_map(world, args.ascii))
     if args.png:
@@ -119,6 +129,8 @@ def build_parser():
                    help="stream-power erosion iterations to carve river valleys (default 0)")
     g.add_argument("--weathering", type=int, default=0, metavar="STEPS",
                    help="thermal weathering passes that slump over-steep slopes (default 0)")
+    g.add_argument("--settlements", type=int, default=0, metavar="N",
+                   help="place and list the N best settlement sites")
     g.add_argument("--ascii", type=int, nargs="?", const=96, default=0,
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
