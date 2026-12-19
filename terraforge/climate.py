@@ -4,7 +4,7 @@ winds, and Whittaker-style biome classification."""
 import math
 
 __all__ = ["sea_level_temperature", "temperature_at", "temperature_grid", "wind_direction",
-           "moisture_grid", "BIOMES", "biome_index", "classify_biomes"]
+           "wind_precipitation", "moisture_grid", "BIOMES", "biome_index", "classify_biomes"]
 
 LAPSE = 42.0  # degrees C lost between sea level and the highest summit
 
@@ -55,14 +55,19 @@ def _blur(values, width, height, passes):
     return v
 
 
-def moisture_grid(elev, ocean, sea_level, width, height, lats, temps=None):
-    """Moisture index in [0, 1] for every cell.
+def _warmth(t):
+    """How much humidity air can take up over water at temperature ``t``
+    (deg C): 0.25 over frozen seas up to 1.0 over warm tropical water."""
+    return min(1.0, max(0.25, (t + 15.0) / 40.0))
 
-    Air picks up humidity over the ocean and is swept along each row by the
-    prevailing wind.  Over land it rains out gradually, and much faster on
-    rising (windward) slopes, which leaves rain shadows in the lee of
-    mountain ranges.  The result is blended with the latitude circulation
-    pattern (wet equator, dry 30 deg belts, wet 60 deg, dry poles).
+
+def wind_precipitation(elev, ocean, sea_level, width, height, lats, temps=None):
+    """Raw (unblurred) rainfall from the prevailing-wind sweep of each row.
+
+    Air starts over the first ocean cell of the row holding as much humidity
+    as that water's temperature allows, recharges over every ocean cell it
+    crosses toward that cell's own warmth, and rains out over land, faster
+    on rising ground.
     """
     n = width * height
     precip = [0.0] * n
@@ -75,17 +80,19 @@ def moisture_grid(elev, ocean, sea_level, width, height, lats, temps=None):
             if ocean[row + x]:
                 start = x
                 break
-        h = 1.0 if start is not None else 0.35
         x = start if start is not None else 0
+        if start is None:
+            h = 0.35
+        else:
+            h = 1.0 if temps is None else _warmth(temps[row + x])
         prev = elev[row + x]
-        warmth = 1.0
-        if temps is not None:
-            warmth = min(1.0, max(0.25, (temps[row + x] + 15.0) / 40.0))
         for _ in range(width + 1):
             k = row + x
             e = elev[k]
             if ocean[k]:
-                h += 0.22 * (warmth - h) if warmth > h else 0.0
+                warmth = 1.0 if temps is None else _warmth(temps[k])
+                if warmth > h:
+                    h += 0.22 * (warmth - h)
                 precip[k] = 0.5 * h
             else:
                 rise = max(0.0, (e - prev) / relief)
@@ -95,6 +102,20 @@ def moisture_grid(elev, ocean, sea_level, width, height, lats, temps=None):
                 precip[k] = rain
             prev = e
             x = (x + dx) % width
+    return precip
+
+
+def moisture_grid(elev, ocean, sea_level, width, height, lats, temps=None):
+    """Moisture index in [0, 1] for every cell.
+
+    Air picks up humidity over the ocean and is swept along each row by the
+    prevailing wind.  Over land it rains out gradually, and much faster on
+    rising (windward) slopes, which leaves rain shadows in the lee of
+    mountain ranges.  The result is blended with the latitude circulation
+    pattern (wet equator, dry 30 deg belts, wet 60 deg, dry poles).
+    """
+    n = width * height
+    precip = wind_precipitation(elev, ocean, sea_level, width, height, lats, temps)
     precip = _blur(precip, width, height, 2)
     land = sorted(p for p, o in zip(precip, ocean) if not o)
     ref = land[int(0.9 * (len(land) - 1))] if land else 1.0

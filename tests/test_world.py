@@ -130,6 +130,31 @@ class ClimateTests(unittest.TestCase):
         lee = sum(m[25:35]) / 10
         self.assertGreater(windward, lee)
 
+    def _two_coast_row(self, first_ocean_temp):
+        # westerlies row: warm sea, rainy coastal plain, a long warm sea, more land
+        w = 60
+        elev = [0.2] * 5 + [0.6] * 15 + [0.2] * 25 + [0.6] * 15
+        ocean = [e <= 0.5 for e in elev]
+        temps = [25.0] * w
+        temps[0] = first_ocean_temp
+        return climate.wind_precipitation(elev, ocean, 0.5, w, 1, [math.radians(45)], temps)
+
+    def test_sea_recharges_by_its_own_temperature(self):
+        # only the first ocean cell differs; after 25 warm sea cells the second
+        # coast must get (nearly) the same rain either way
+        cold, warm = self._two_coast_row(-30.0), self._two_coast_row(25.0)
+        second_cold, second_warm = sum(cold[45:60]), sum(warm[45:60])
+        self.assertAlmostEqual(second_cold / second_warm, 1.0, delta=0.02)
+
+    def test_cold_sea_gives_less_rain_than_warm_sea(self):
+        w = 30
+        elev = [0.2] * 10 + [0.6] * 20
+        ocean = [e <= 0.5 for e in elev]
+        lat = [math.radians(45)]
+        wet = climate.wind_precipitation(elev, ocean, 0.5, w, 1, lat, [25.0] * w)
+        dry = climate.wind_precipitation(elev, ocean, 0.5, w, 1, lat, [-20.0] * w)
+        self.assertGreater(sum(wet[10:]), 2 * sum(dry[10:]))
+
 
 class HydrologyTests(unittest.TestCase):
     def test_pit_is_filled_and_drains(self):
