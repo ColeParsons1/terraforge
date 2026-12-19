@@ -9,6 +9,7 @@ import unittest
 
 from terraforge import generate_world
 from terraforge.cli import main
+from terraforge.koppen import KOPPEN
 from terraforge.viewer import build_html, encode_layers
 
 
@@ -19,7 +20,7 @@ class ViewerTests(unittest.TestCase):
 
     def test_layers_are_one_byte_per_cell(self):
         layers = encode_layers(self.world)
-        for name in ("elevation", "temperature", "moisture", "biome", "water", "plate"):
+        for name in ("elevation", "temperature", "moisture", "biome", "water", "plate", "koppen"):
             self.assertEqual(len(base64.b64decode(layers[name])), self.world.size, name)
         water = base64.b64decode(layers["water"])
         for k in range(self.world.size):
@@ -47,7 +48,10 @@ class ViewerTests(unittest.TestCase):
         data = json.loads(re.search(r"const DATA = (\{.*?\});\n", html, re.S).group(1))
         self.assertEqual(data["meta"]["w"], 64)
         self.assertEqual(sum(b[2] for b in data["meta"]["biomes"]), self.world.size)
-        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "rivers"):
+        self.assertEqual(len(data["meta"]["koppen"]), len(KOPPEN))
+        self.assertAlmostEqual(sum(c[2] for c in data["meta"]["koppen"]), 1.0, places=3)
+        self.assertEqual(base64.b64decode(data["layers"]["koppen"]), bytes(self.world.koppen))
+        for label in ("Biomes", "Elevation", "Temperature", "Moisture", "Koppen", "rivers"):
             self.assertIn(label, html)
 
     def test_cli_generate(self):

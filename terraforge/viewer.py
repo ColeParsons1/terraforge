@@ -2,7 +2,7 @@
 
 Every per-cell layer is quantised to one byte and embedded as base64:
 elevation, temperature, moisture, biome id, water (rivers 1..254 by flow
-strength, 255 = lake) and plate id.  A 256x128 world is about 260 KB.
+strength, 255 = lake), plate id and Koppen class.  A 256x128 world is about 310 KB.
 """
 
 import base64
@@ -10,6 +10,7 @@ import json
 import math
 
 from .climate import BIOMES
+from .koppen import KOPPEN
 
 __all__ = ["encode_layers", "build_html", "write_html", "T_MIN", "T_MAX"]
 
@@ -43,6 +44,7 @@ def encode_layers(world):
         "biome": _b64(world.biome),
         "water": _b64(water),
         "plate": _b64(world.plate_id),
+        "koppen": _b64(world.koppen),
     }
 
 
@@ -56,6 +58,8 @@ def build_html(world, title=None):
         "tMin": T_MIN, "tMax": T_MAX,
         "biomes": [[name, colour, counts[k], round(areas[k], 5)] for k, (name, colour) in enumerate(BIOMES)],
         "plates": [{"continental": p.continental} for p in world.plates.plates],
+        "koppen": [[code, colour, round(a, 5)] for (code, colour), a in zip(KOPPEN, world.koppen_areas())],
+        "tilt": world.tilt,
         "summary": summary,
     }
     payload = {"meta": meta, "layers": encode_layers(world)}
@@ -115,6 +119,7 @@ h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(-
       <button data-layer="elevation">Elevation</button>
       <button data-layer="temperature">Temperature</button>
       <button data-layer="moisture">Moisture</button>
+      <button data-layer="koppen">Koppen</button>
       <button data-layer="plate">Plates</button>
       <label><input type="checkbox" id="rivers" checked> rivers &amp; lakes</label>
       <label><input type="checkbox" id="shade" checked> hillshade</label>
@@ -144,6 +149,7 @@ const DATA = __DATA__;
 
   const hex = (c) => [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)];
   const BCOL = M.biomes.map(b => hex(b[1]));
+  const KCOL = M.koppen.map(c => hex(c[1]));
   function lerp(stops, t) {
     t = Math.min(1, Math.max(0, t));
     const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i, a = stops[i], b = stops[i + 1];
@@ -169,6 +175,7 @@ const DATA = __DATA__;
       case "elevation": return elevColour(e, ocean);
       case "temperature": return lerp(TEMP, L.temperature[k] / 255);
       case "moisture": return ocean ? [30, 60, 110] : lerp(MOIST, L.moisture[k] / 255);
+      case "koppen": return ocean ? elevColour(e, true) : KCOL[L.koppen[k]];
       case "plate": return PLATE[L.plate[k]];
     }
   }
@@ -220,6 +227,12 @@ const DATA = __DATA__;
     } else if (layer === "moisture") {
       $("legendTitle").textContent = "Moisture index";
       html = '<div class="ramp" style="background:' + rampCss(MOIST) + '"></div><div class="ends"><span>arid 0</span><span>wet 1</span></div>';
+    } else if (layer === "koppen") {
+      $("legendTitle").textContent = "Koppen climates (share of land, tilt " + M.tilt.toFixed(1) + "\u00b0)";
+      const land = 1 - M.koppen[0][2];
+      const order = M.koppen.map((c, i) => i).filter(i => i > 0 && M.koppen[i][2] > 0).sort((a, b) => M.koppen[b][2] - M.koppen[a][2]);
+      html = order.map(i => '<div class="row"><span class="sw" style="background:' + M.koppen[i][1] + '"></span>' + M.koppen[i][0] +
+        '<span class="pct">' + (100 * M.koppen[i][2] / land).toFixed(1) + '%</span></div>').join("");
     } else {
       $("legendTitle").textContent = "Tectonic plates";
       html = M.plates.map((p, i) => '<div class="row"><span class="sw" style="background:rgb(' + PLATE[i].map(Math.round).join(",") + ')"></span>plate ' + i +
@@ -239,7 +252,7 @@ const DATA = __DATA__;
     const water = L.water[k] === 255 ? "lake" : L.water[k] ? "river" : "-";
     const rows = [["lat / lon", Math.abs(lat).toFixed(1) + (lat >= 0 ? "N " : "S ") + Math.abs(lon).toFixed(1) + (lon >= 0 ? "E" : "W")],
       ["elevation", height], ["temperature", t.toFixed(1) + " \u00b0C"], ["moisture", !ocean ? (L.moisture[k] / 255).toFixed(2) : "-"],
-      ["biome", M.biomes[L.biome[k]][0]], ["water", water], ["plate", L.plate[k] + (M.plates[L.plate[k]].continental ? " (continental)" : " (oceanic)")]];
+      ["biome", M.biomes[L.biome[k]][0]], ["koppen", ocean ? "-" : M.koppen[L.koppen[k]][0]], ["water", water], ["plate", L.plate[k] + (M.plates[L.plate[k]].continental ? " (continental)" : " (oceanic)")]];
     $("info").innerHTML = rows.map(r => "<div><span>" + r[0] + "</span><span>" + r[1] + "</span></div>").join("");
   });
   document.querySelectorAll("#layers button").forEach(b => b.addEventListener("click", () => {
