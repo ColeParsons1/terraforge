@@ -208,7 +208,14 @@ terraforge verify: 24 seeds x 3 sizes, 8 checks per world
 
 `--seeds` takes ranges and lists (`1-8`, `3,7,11-14`), `--sizes` a
 comma-separated list of widths, `-v` prints one line per world, and
-`--ocean`/`--plates` are passed to every world.
+`--ocean`/`--plates`/`--erosion`/`--weathering` are passed to every world, so
+eroded terrain is swept too:
+
+```
+$ python3 -m terraforge verify --seeds 1-12 --sizes 64,128 --erosion 8 --weathering 4
+terraforge verify: 12 seeds x 2 sizes, 8 checks per world
+24/24 worlds passed every check in 25.4s
+```
 
 ## Viewing in a browser
 

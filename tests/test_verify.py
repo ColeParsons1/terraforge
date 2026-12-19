@@ -63,6 +63,12 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(failures, 0)
         self.assertEqual([(s, n) for s, n, _ in seen], [(1, 32), (2, 32), (1, 40), (2, 40)])
 
+    def test_sweep_covers_eroded_worlds(self):
+        seen = []
+        failures = sweep([3], [40], report=lambda s, n, dt, p: seen.append(p), erosion_steps=2,
+                         weathering_steps=2)
+        self.assertEqual((failures, seen), (0, [[]]))
+
     def test_cli_verify(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):

@@ -79,7 +79,8 @@ def cmd_verify(args):
         for p in problems:
             print("      " + p)
 
-    failures = sweep(seeds, sizes, ocean_fraction=args.ocean, n_plates=args.plates, report=report)
+    failures = sweep(seeds, sizes, ocean_fraction=args.ocean, n_plates=args.plates, report=report,
+                     erosion_steps=args.erosion, weathering_steps=args.weathering)
     total = len(seeds) * len(sizes)
     print("%d/%d worlds passed every check in %.1fs" % (total - bad_worlds[0], total, time.time() - t0))
     return 1 if failures else 0
@@ -106,6 +107,8 @@ def build_parser():
     v.add_argument("--sizes", default="48,96", help="comma-separated map widths")
     v.add_argument("--ocean", type=float, default=0.62)
     v.add_argument("--plates", type=int, default=14)
+    v.add_argument("--erosion", type=int, default=0, metavar="STEPS")
+    v.add_argument("--weathering", type=int, default=0, metavar="STEPS")
     v.add_argument("-v", "--verbose", action="store_true", help="print a line for every world")
     v.set_defaults(func=cmd_verify)
     return p

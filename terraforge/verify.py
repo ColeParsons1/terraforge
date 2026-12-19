@@ -142,7 +142,8 @@ def parse_seeds(text):
     return seeds
 
 
-def sweep(seeds, sizes, ocean_fraction=0.62, n_plates=14, report=None):
+def sweep(seeds, sizes, ocean_fraction=0.62, n_plates=14, report=None, erosion_steps=0,
+          weathering_steps=0):
     """Generate and check a world for every (seed, size).  ``report`` is
     called with ``(seed, size, seconds, problems)`` after each world.
     Returns the total number of violations."""
@@ -150,7 +151,8 @@ def sweep(seeds, sizes, ocean_fraction=0.62, n_plates=14, report=None):
     for size in sizes:
         for seed in seeds:
             t0 = time.time()
-            w = generate_world(seed=seed, width=size, ocean_fraction=ocean_fraction, n_plates=n_plates)
+            w = generate_world(seed=seed, width=size, ocean_fraction=ocean_fraction, n_plates=n_plates,
+                               erosion_steps=erosion_steps, weathering_steps=weathering_steps)
             problems = check_world(w, ocean_target=ocean_fraction)
             failures += len(problems)
             if report:
