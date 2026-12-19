@@ -156,16 +156,19 @@ const DATA = __DATA__;
   const PLATE = M.plates.map((p, i) => { const h = (i * 137.5) % 360, s = p.continental ? 55 : 35, l = p.continental ? 55 : 35; return hsl(h, s, l); });
   function hsl(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [255*f(0), 255*f(8), 255*f(4)]; }
 
-  function elevColour(e) {
-    return e <= SEA ? lerp(OCEAN, e / SEA) : lerp(LAND, (e - SEA) / (255 - SEA));
+  // ocean is decided by the biome id (0-2), not the quantised elevation byte:
+  // low coastal land can round down to the sea-level byte
+  const isOcean = (k) => L.biome[k] <= 2;
+  function elevColour(e, ocean) {
+    return ocean ? lerp(OCEAN, e / Math.max(1, SEA)) : lerp(LAND, (e - SEA) / Math.max(1, 255 - SEA));
   }
   function colour(k) {
-    const e = L.elevation[k];
+    const e = L.elevation[k], ocean = isOcean(k);
     switch (layer) {
-      case "biome": return (e <= SEA && L.biome[k] !== 2) ? elevColour(e) : BCOL[L.biome[k]];
-      case "elevation": return elevColour(e);
+      case "biome": return (ocean && L.biome[k] !== 2) ? elevColour(e, true) : BCOL[L.biome[k]];
+      case "elevation": return elevColour(e, ocean);
       case "temperature": return lerp(TEMP, L.temperature[k] / 255);
-      case "moisture": return e <= SEA ? [30, 60, 110] : lerp(MOIST, L.moisture[k] / 255);
+      case "moisture": return ocean ? [30, 60, 110] : lerp(MOIST, L.moisture[k] / 255);
       case "plate": return PLATE[L.plate[k]];
     }
   }
@@ -179,7 +182,7 @@ const DATA = __DATA__;
     const d = img.data, rivers = $("rivers").checked, shade = $("shade").checked;
     for (let k = 0, j = 0; k < N; k++, j += 4) {
       let c = colour(k);
-      const land = L.elevation[k] > SEA;
+      const land = !isOcean(k);
       if (shade && land && layer !== "plate") { const s = shadeAt(k); c = [c[0]*s, c[1]*s, c[2]*s]; }
       if (rivers && L.water[k]) {
         if (L.water[k] === 255) c = [52, 120, 196];
@@ -231,10 +234,11 @@ const DATA = __DATA__;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     const k = y * W + x, lat = 90 - (y + 0.5) / H * 180, lon = (x + 0.5) / W * 360 - 180, e8 = L.elevation[k];
     const t = M.tMin + L.temperature[k] / 255 * (M.tMax - M.tMin);
-    const height = e8 > SEA ? Math.round((e8 - SEA) / (255 - SEA) * 8000) + " m" : "-" + Math.round((SEA - e8) / SEA * 6000) + " m";
+    const ocean = isOcean(k);
+    const height = !ocean ? Math.max(0, Math.round((e8 - SEA) / Math.max(1, 255 - SEA) * 8000)) + " m" : "-" + Math.round((SEA - e8) / Math.max(1, SEA) * 6000) + " m";
     const water = L.water[k] === 255 ? "lake" : L.water[k] ? "river" : "-";
     const rows = [["lat / lon", Math.abs(lat).toFixed(1) + (lat >= 0 ? "N " : "S ") + Math.abs(lon).toFixed(1) + (lon >= 0 ? "E" : "W")],
-      ["elevation", height], ["temperature", t.toFixed(1) + " \u00b0C"], ["moisture", e8 > SEA ? (L.moisture[k] / 255).toFixed(2) : "-"],
+      ["elevation", height], ["temperature", t.toFixed(1) + " \u00b0C"], ["moisture", !ocean ? (L.moisture[k] / 255).toFixed(2) : "-"],
       ["biome", M.biomes[L.biome[k]][0]], ["water", water], ["plate", L.plate[k] + (M.plates[L.plate[k]].continental ? " (continental)" : " (oceanic)")]];
     $("info").innerHTML = rows.map(r => "<div><span>" + r[0] + "</span><span>" + r[1] + "</span></div>").join("");
   });

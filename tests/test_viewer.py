@@ -26,6 +26,20 @@ class ViewerTests(unittest.TestCase):
             self.assertEqual(water[k] == 255, self.world.lake[k])
             self.assertEqual(0 < water[k] < 255, self.world.river[k] and not self.world.lake[k])
 
+    def test_viewer_decides_ocean_from_biome_not_quantised_elevation(self):
+        # seed 3 has low coastal land that rounds down to the sea-level byte,
+        # so the viewer must not use "elevation byte <= sea byte" as the ocean test
+        world = self.world
+        layers = encode_layers(world)
+        elev, biome = base64.b64decode(layers["elevation"]), base64.b64decode(layers["biome"])
+        sea = int(round(world.sea_level * 255))
+        self.assertTrue(any(elev[k] <= sea and not world.ocean[k] for k in range(world.size)))
+        self.assertTrue(all((biome[k] <= 2) == world.ocean[k] for k in range(world.size)))
+        html = build_html(world)
+        self.assertIn("isOcean", html)
+        self.assertNotIn("e <= SEA", html)
+        self.assertNotIn("e8 > SEA", html)
+
     def test_html_is_self_contained(self):
         html = build_html(self.world)
         self.assertTrue(html.startswith("<!DOCTYPE html>"))
