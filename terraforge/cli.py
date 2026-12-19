@@ -6,7 +6,7 @@ import time
 
 from .climate import BIOMES
 from .koppen import KOPPEN
-from .export import LAYERS, write_png
+from .export import LAYERS, write_heightmap, write_png
 from .viewer import write_html
 from .world import generate_world
 
@@ -57,6 +57,9 @@ def cmd_generate(args):
         size = write_png(args.png, world, args.layer, args.scale)
         print("wrote %s (%s layer, %dx%d px, %.1f KB)" % (args.png, args.layer, world.width * args.scale,
                                                            world.height * args.scale, size / 1024.0))
+    if args.heightmap:
+        size = write_heightmap(args.heightmap, world)
+        print("wrote %s (16-bit heightmap, %.1f KB)" % (args.heightmap, size / 1024.0))
     if args.out:
         size = write_html(args.out, world)
         print("wrote %s (%.1f KB)" % (args.out, size / 1024.0))
@@ -114,6 +117,7 @@ def build_parser():
                    help="print an ASCII preview this many columns wide")
     g.add_argument("--out", default="world.html")
     g.add_argument("--png", metavar="FILE", help="also write a PNG image of one layer")
+    g.add_argument("--heightmap", metavar="FILE", help="also write a 16-bit PGM elevation heightmap")
     g.add_argument("--layer", default="biome", choices=LAYERS, help="layer for --png (default biome)")
     g.add_argument("--scale", type=int, default=2, help="pixels per cell in the PNG (default 2)")
     g.set_defaults(func=cmd_generate)

@@ -10,7 +10,7 @@ import zlib
 from .climate import BIOMES
 from .koppen import KOPPEN
 
-__all__ = ["LAYERS", "layer_rgb", "png_bytes", "write_png"]
+__all__ = ["LAYERS", "layer_rgb", "png_bytes", "write_png", "heightmap_pgm", "write_heightmap"]
 
 LAYERS = ("biome", "koppen", "elevation", "temperature", "moisture", "plate")
 
@@ -105,6 +105,22 @@ def png_bytes(width, height, rgb, scale=1):
 
 def write_png(path, world, layer="biome", scale=1, rivers=True):
     data = png_bytes(world.width, world.height, layer_rgb(world, layer, rivers), scale)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return len(data)
+
+
+def heightmap_pgm(world):
+    """Binary 16-bit PGM (P5, maxval 65535, big-endian) of the elevation,
+    one pixel per cell -- loads in GIMP, Blender and most terrain tools."""
+    vals = [max(0, min(65535, int(round(e * 65535)))) for e in world.elevation]
+    header = ("P5\n# terraforge seed %d, sea level %.6f\n%d %d\n65535\n"
+              % (world.seed, world.sea_level, world.width, world.height)).encode("ascii")
+    return header + struct.pack(">%dH" % len(vals), *vals)
+
+
+def write_heightmap(path, world):
+    data = heightmap_pgm(world)
     with open(path, "wb") as fh:
         fh.write(data)
     return len(data)

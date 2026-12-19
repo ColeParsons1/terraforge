@@ -8,7 +8,7 @@ import zlib
 
 from terraforge import generate_world
 from terraforge.cli import main
-from terraforge.export import LAYERS, layer_rgb, png_bytes, write_png
+from terraforge.export import LAYERS, heightmap_pgm, layer_rgb, png_bytes, write_png
 
 
 def read_png(data):
@@ -67,6 +67,27 @@ class ExportTests(unittest.TestCase):
             with open(path, "rb") as fh:
                 w, h, _ = read_png(fh.read())
         self.assertEqual((w, h), (128, 64))
+
+    def test_heightmap_pgm_is_16_bit_elevation(self):
+        w = self.world
+        data = heightmap_pgm(w)
+        parts = data.split(b"\n", 4)
+        self.assertEqual(parts[0], b"P5")
+        self.assertTrue(parts[1].startswith(b"# terraforge seed 2"))
+        self.assertEqual(parts[2], b"%d %d" % (w.width, w.height))
+        self.assertEqual(parts[3], b"65535")
+        body = parts[4]
+        self.assertEqual(len(body), 2 * w.size)
+        vals = struct.unpack(">%dH" % w.size, body)
+        self.assertEqual(max(vals), 65535)
+        self.assertEqual(min(vals), 0)
+        k = w.size // 2 + 5
+        self.assertAlmostEqual(vals[k] / 65535.0, w.elevation[k], delta=1e-5)
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(buf):
+            self.assertEqual(main(["generate", "--size", "32", "--out", "", "--heightmap",
+                                   os.path.join(d, "h.pgm")]), 0)
+        self.assertIn("16-bit heightmap", buf.getvalue())
 
     def test_cli_png_and_unwritable_path(self):
         with tempfile.TemporaryDirectory() as d:

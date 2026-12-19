@@ -98,7 +98,7 @@ size; `python3 -m terraforge verify` measures that with a multi-seed sweep
 | `terraforge/seasons.py` | Monthly temperatures from axial tilt: hemispheric, continental, still monotonic in latitude and altitude every month |
 | `terraforge/koppen.py` | Monthly precipitation following the sun-shifted circulation belts, Koppen-Geiger classification (Kottek et al.) |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
-| `terraforge/export.py` | Dependency-free PNG writer (zlib) and per-layer colouring matching the viewer |
+| `terraforge/export.py` | Dependency-free PNG writer (zlib), per-layer colouring matching the viewer, 16-bit PGM heightmap |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
 | `terraforge/verify.py` | `check_world()` physical-consistency checks and a multi-seed `sweep()` |
 | `terraforge/cli.py` | `generate` command with stats table and optional ASCII preview; `verify` sweep |
@@ -170,6 +170,7 @@ Options:
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
 | `--out FILE` | `world.html` | output map (`--out ""` skips it) |
 | `--png FILE` | off | also write a PNG image of one layer |
+| `--heightmap FILE` | off | also write a 16-bit binary PGM of the elevation |
 | `--layer NAME` | `biome` | PNG layer: biome, koppen, elevation, temperature, moisture or plate |
 | `--scale N` | 2 | PNG pixels per cell (1-16) |
 
@@ -180,6 +181,16 @@ third-party imaging library:
 $ python3 -m terraforge generate --seed 42 --size 256 --out "" --png koppen.png --layer koppen
 ...
 wrote koppen.png (koppen layer, 512x256 px, 33.5 KB)
+```
+
+`--heightmap` writes the elevation as a 16-bit binary PGM (P5, maxval 65535, one pixel
+per cell), which GIMP, Blender and most terrain tools open directly; the header comment
+records the seed and the sea level on the same 0-1 scale:
+
+```
+$ python3 -m terraforge generate --seed 42 --size 256 --out "" --heightmap heightmap.pgm
+...
+wrote heightmap.pgm (16-bit heightmap, 64.1 KB)
 ```
 
 `--erosion` runs implicit stream-power incision (`dh = -K A^0.5 S`, solved from the
