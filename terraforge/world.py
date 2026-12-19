@@ -3,7 +3,8 @@ hydrology -> biomes."""
 
 import math
 
-from . import climate, erosion, hydrology
+from . import climate, erosion, hydrology, koppen
+from .seasons import EARTH_TILT
 from .noise import Perlin3, fbm_sphere_grid
 from .tectonics import generate_plates
 
@@ -44,6 +45,14 @@ class World(object):
         total = sum(areas)
         return [a / total for a in areas]
 
+    def koppen_areas(self):
+        """Area-weighted surface fraction of each Koppen class (index 0 = ocean)."""
+        areas = [0.0] * len(koppen.KOPPEN)
+        for k, c in enumerate(self.koppen):
+            areas[c] += self.area_weight(k)
+        total = sum(areas)
+        return [a / total for a in areas]
+
     def biome_counts(self):
         counts = [0] * len(climate.BIOMES)
         for b in self.biome:
@@ -78,16 +87,19 @@ def _normalize(values):
 
 
 def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plates=14,
-                   river_cells=None, erosion_steps=0, weathering_steps=0):
+                   river_cells=None, erosion_steps=0, weathering_steps=0, tilt=EARTH_TILT):
     """Generate a complete world.  Deterministic for a given seed and size.
 
     ``erosion_steps`` > 0 carves river valleys into the land with stream-power
     incision (driven by the first-pass rainfall) before climate and hydrology
     are computed on the eroded terrain.  ``weathering_steps`` > 0 then lets
     over-steep land slide downslope (thermal weathering, land mass conserved).
+    ``tilt`` (degrees) drives the seasonal cycle behind the Koppen classes.
     """
     if height is None:
         height = max(8, width // 2)
+    if not 0.0 <= tilt <= 60.0:
+        raise ValueError("axial tilt must be between 0 and 60 degrees")
     if width < 16 or height < 8:
         raise ValueError("world too small (minimum 16x8)")
     if not 0.0 < ocean_fraction < 1.0:
@@ -144,6 +156,7 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
 
     # 4. biomes
     biome = climate.classify_biomes(temperature, moisture, elev, sea_level)
+    kop = koppen.koppen_grid(elev, moisture, ocean, sea_level, width, height, lats, tilt)
 
     return World(seed=seed, width=width, height=height, lats=lats, elevation=elev,
                  sea_level=sea_level, ocean=ocean, temperature=temperature, moisture=moisture,
@@ -151,4 +164,4 @@ def generate_world(seed=42, width=256, height=None, ocean_fraction=0.62, n_plate
                  accumulation=hyd.accumulation, river=hyd.river, lake=hyd.lake,
                  river_threshold=hyd.threshold, biome=biome, plates=plates,
                  plate_id=plates.plate_id, erosion_steps=erosion_steps,
-                 weathering_steps=weathering_steps)
+                 weathering_steps=weathering_steps, tilt=tilt, koppen=kop)

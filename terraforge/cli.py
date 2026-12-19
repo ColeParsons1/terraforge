@@ -5,6 +5,7 @@ import sys
 import time
 
 from .climate import BIOMES
+from .koppen import KOPPEN
 from .viewer import write_html
 from .world import generate_world
 
@@ -29,7 +30,7 @@ def cmd_generate(args):
     t0 = time.time()
     world = generate_world(seed=args.seed, width=args.size, ocean_fraction=args.ocean,
                            n_plates=args.plates, erosion_steps=args.erosion,
-                           weathering_steps=args.weathering)
+                           weathering_steps=args.weathering, tilt=args.tilt)
     dt = time.time() - t0
     s = world.summary()
     print("terraforge: seed %d, %dx%d cells, generated in %.1fs" % (args.seed, world.width, world.height, dt))
@@ -44,6 +45,11 @@ def cmd_generate(args):
     for k, (name, _) in sorted(enumerate(BIOMES), key=lambda kv: -areas[kv[0]]):
         if counts[k]:
             print("  %s %-25s %6d  %5.1f%%" % (ASCII[k], name, counts[k], 100.0 * areas[k]))
+    kareas = world.koppen_areas()
+    land = 1.0 - kareas[0]
+    top = sorted(range(1, len(KOPPEN)), key=lambda k: -kareas[k])[:8]
+    print("koppen climates (share of land, axial tilt %.1f deg): %s" % (world.tilt, "  ".join(
+        "%s %.0f%%" % (KOPPEN[k][0], 100.0 * kareas[k] / land) for k in top if kareas[k] > 0)))
     if args.ascii:
         print(ascii_map(world, args.ascii))
     if args.out:
@@ -94,6 +100,7 @@ def build_parser():
     g.add_argument("--size", type=int, default=256, help="map width in cells (height = width / 2)")
     g.add_argument("--ocean", type=float, default=0.62, help="fraction of the surface under water")
     g.add_argument("--plates", type=int, default=14)
+    g.add_argument("--tilt", type=float, default=23.44, help="axial tilt in degrees (seasons)")
     g.add_argument("--erosion", type=int, default=0, metavar="STEPS",
                    help="stream-power erosion iterations to carve river valleys (default 0)")
     g.add_argument("--weathering", type=int, default=0, metavar="STEPS",

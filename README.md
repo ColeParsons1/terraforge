@@ -22,7 +22,11 @@ seconds:
 3. **Hydrology.** Depressions are priority-flood filled so every land cell drains, D8
    steepest-descent flow directions are computed, and rainfall is accumulated downstream.
    Cells with a large enough catchment become rivers; deep filled pits become lakes.
-4. **Biomes.** A Whittaker-style lookup on temperature and moisture assigns one of 15
+4. **Seasons and Koppen climates.** Axial tilt gives every cell twelve monthly
+   temperatures (larger swings over land and toward the poles, opposite between the
+   hemispheres) and monthly rainfall that follows the sun-shifted circulation belts;
+   land is then classified into Koppen-Geiger climates (Af ... EF).
+5. **Biomes.** A Whittaker-style lookup on temperature and moisture assigns one of 15
    biomes (oceans, sea ice, ice sheet, tundra, boreal forest, deserts, grassland, forests,
    savanna, rainforests, alpine).
 
@@ -92,6 +96,7 @@ size; `python3 -m terraforge verify` measures that with a multi-seed sweep
 | `terraforge/climate.py` | Latitude + lapse-rate temperature, wind-band moisture sweep with orographic rain shadows, Whittaker biome table and colours |
 | `terraforge/erosion.py` | Implicit stream-power fluvial incision and mass-conserving thermal weathering on the land (ocean and sea level untouched) |
 | `terraforge/seasons.py` | Monthly temperatures from axial tilt: hemispheric, continental, still monotonic in latitude and altitude every month |
+| `terraforge/koppen.py` | Monthly precipitation following the sun-shifted circulation belts, Koppen-Geiger classification (Kottek et al.) |
 | `terraforge/world.py` | `generate_world()` pipeline and the `World` object (area-weighted ocean fraction and biome areas, summary) |
 | `terraforge/viewer.py` | `world.html`: one byte per cell per layer (base64), toggleable layers, overlays, legend, hover readout |
 | `terraforge/verify.py` | `check_world()` physical-consistency checks and a multi-seed `sweep()` |
@@ -108,7 +113,7 @@ From the repository root:
 
 ```
 $ python3 -m terraforge generate --seed 42 --size 256 --out world.html --ascii 64
-terraforge: seed 42, 256x128 cells, generated in 5.1s
+terraforge: seed 42, 256x128 cells, generated in 4.5s
 plates: 14 (6 continental)   ocean: 62.0%   sea level: 0.372
 rivers: 687 cells   lakes: 448 cells   land temperature: -32.1 .. 29.9 C
 biomes (area-weighted share of the surface):
@@ -128,6 +133,7 @@ biomes (area-weighted share of the surface):
   A alpine                       224    1.0%
   : sea ice                     1700    0.8%
   * hot desert                    52    0.2%
+koppen climates (share of land, axial tilt 23.4 deg): ET 26%  BWk 18%  Af 7%  Cfb 7%  BSk 6%  Aw 5%  EF 5%  BWh 5%
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 #####################-.......................................--#
 ################,,,-...........................................,
@@ -157,6 +163,7 @@ Options:
 | `--size N` | 256 | map width in cells; height is half of it |
 | `--ocean F` | 0.62 | fraction of the surface area under water |
 | `--plates N` | 14 | number of tectonic plates |
+| `--tilt DEG` | 23.44 | axial tilt driving the seasons behind the Koppen classes (0-60) |
 | `--erosion STEPS` | 0 | stream-power erosion iterations that carve river valleys |
 | `--weathering STEPS` | 0 | thermal weathering passes that slump over-steep slopes |
 | `--ascii [COLS]` | off | print an ASCII biome preview (96 columns if no value) |
@@ -271,9 +278,8 @@ Most future milestones deepen the physical consistency of the coupling:
 
 * **Erosion**: sediment deposition in basins and deltas, to balance the
   incision and weathering already implemented.
-* **Seasonal climate** (axial tilt) with monthly temperature/precipitation
-  and Koppen classes, with the latitude/altitude monotonicity tests carried
-  over to each month.
+* **Seasonal climate**: let the monthly temperatures drive seasonal sea ice
+  and snow cover, and feed seasonal rainfall into river discharge.
 * Ocean currents influencing coastal temperature, with a
   coastal-temperature gradient check.
 * Orthographic globe view with drag-to-rotate in the viewer.
