@@ -48,6 +48,13 @@ class PlateTests(unittest.TestCase):
         ocean = [f.base[k] for k in range(len(f.base)) if not f.plates[f.plate_id[k]].continental]
         self.assertGreater(sum(cont) / len(cont), sum(ocean) / len(ocean))
 
+    def test_plate_count_is_validated(self):
+        for bad in (0, 1, 256):
+            with self.assertRaises(ValueError) as cm:
+                generate_plates(32, 16, seed=1, n_plates=bad)
+            self.assertIn("plate count", str(cm.exception))
+        self.assertEqual(len(generate_plates(32, 16, seed=1, n_plates=2).plates), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

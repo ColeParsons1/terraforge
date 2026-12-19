@@ -53,6 +53,14 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("too small", err.getvalue())
 
+    def test_cli_rejects_bad_plate_count(self):
+        for bad in ("0", "300"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                rc = main(["generate", "--size", "32", "--plates", bad, "--out", ""])
+            self.assertEqual(rc, 2)
+            self.assertIn("plate count must be between 2 and 255", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

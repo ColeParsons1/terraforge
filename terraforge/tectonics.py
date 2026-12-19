@@ -12,7 +12,10 @@ import random
 
 from .noise import Perlin3, sphere_point
 
-__all__ = ["Plate", "PlateField", "generate_plates"]
+__all__ = ["Plate", "PlateField", "generate_plates", "MAX_PLATES"]
+
+# plate ids are stored one byte per cell in world.html
+MAX_PLATES = 255
 
 
 def _norm(v):
@@ -57,6 +60,8 @@ class PlateField(object):
 
 def generate_plates(width, height, seed=0, n_plates=14, continental_fraction=0.42,
                     boundary_width=0.09, warp=0.18):
+    if not 2 <= n_plates <= MAX_PLATES:
+        raise ValueError("plate count must be between 2 and %d (got %d)" % (MAX_PLATES, n_plates))
     rng = random.Random(seed * 7919 + 1)
     plates = []
     n_cont = max(1, int(round(n_plates * continental_fraction)))
